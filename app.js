@@ -5,7 +5,7 @@ const CONFIG = {
   FIREBASE_DB_URL: 'https://shri-balaji-collage-default-rtdb.asia-southeast1.firebasedatabase.app',
   ROOT: 'sbc_reunion_2027',
   SALT: 'sbc-reunion-2027-v1',
-  ADMIN_HASH: 'hashCode('SBC-BLGF-ET5R').then(h => prompt('Hash', h))',
+  ADMIN_HASH: '71c5163cf2c63657fb574c6784f1579257c372ba3074161bd47e2ced44168df3',
   LOGO: 'https://sbcpacheri.com/uploads/en/2025/May-2/57-college-logo.png',
   COLLEGE: 'Shri Balaji College, Pacheri Bari',
   CREATOR: 'Ajay Yadav'
