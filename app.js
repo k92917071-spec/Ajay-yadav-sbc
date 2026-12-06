@@ -2,7 +2,7 @@
 /* ================= CONFIG ================= */
 const CONFIG = {
   // Firebase Realtime Database URL (README me setup steps). Khali chhodne par app local demo mode me chalegi.
-  FIREBASE_DB_URL: 'https://shri-balaji-collage-default-rtdb.asia-southeast1.firebasedatabase.app',
+  FIREBASE_DB_URL: 'https://shri-balaji-collage-default-rtdb.asia-southeast1.firebasedatabase.app/'
   ROOT: 'sbc_reunion_2027',
   SALT: 'sbc-reunion-2027-v1',
   ADMIN_HASH: 'a331e201e054f1cbadc9845f7e670544fa8ea0f7f45b54842b5b0ff871a4b02c',
