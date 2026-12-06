@@ -1,0 +1,82 @@
+{
+  "event": {
+    "title": "Grand Reunion Party — Batch 2018–2021",
+    "tagline": "Purane dost, purani yaadein, ek nayi shaam",
+    "date": "",
+    "time": "11:00",
+    "venue": "Shri Balaji College, Pacheri Bari",
+    "status": "Tentative"
+  },
+  "fund": {
+    "target": 75000,
+    "upiId": "reunion.balaji@upi",
+    "payee": "Reunion Fund",
+    "publicList": true
+  },
+  "members": {
+    "u1": {
+      "name": "Ajay Yadav",
+      "stream": "Math",
+      "city": "Pacheri Bari",
+      "role": "Organizer",
+      "bio": "Is reunion ka organizer. Sab aana!",
+      "photo": "",
+      "rsvp": "",
+      "guests": 0,
+      "feeRequired": 1500,
+      "feePaid": 0,
+      "chatAllowed": true,
+      "joined": 1796574080978,
+      "ch": "8aa849c805b6330b9fed7659a28cce0cb2e89de532dc2c2367fad71baddcd1a3"
+    }
+  },
+  "polls": {
+    "p1": {
+      "question": "Reunion ki date kaunsi theek rahegi?",
+      "ts": 1796574080978,
+      "closed": false,
+      "options": [
+        {
+          "id": "o1",
+          "label": "Feb 2027 ka pehla hafta"
+        },
+        {
+          "id": "o2",
+          "label": "Feb 2027 ka aakhri hafta"
+        },
+        {
+          "id": "o3",
+          "label": "March 2027"
+        }
+      ]
+    }
+  },
+  "notices": {
+    "n1": {
+      "title": "Welcome to the Reunion App 🎉",
+      "body": "Yahan aap date, polls, photos aur chat sab dekh sakte hain. Vote, comment, chat ya photo daalne ke liye apna personal code chahiye — woh admin se lein. Date fix hote hi yahan update ho jayegi.",
+      "ts": 1796574080978,
+      "pinned": true,
+      "mid": "admin",
+      "name": "Admin"
+    }
+  },
+  "gallery": {
+    "g1": {
+      "url": "https://content.jdmagicbox.com/v2/comp/jhunjhunu/c8/9999p1592.1592.220317210347.s8c8/catalogue/shri-balaji-college-pacheri-buhana-jhunjhunu-closed-down-pacheri-badi-jhunjhunu-Cyc27APAnt.jpg",
+      "caption": "Hamara Shri Balaji College 🏫",
+      "year": "College",
+      "mid": "admin",
+      "name": "Admin",
+      "ts": 1796574080978
+    },
+    "g2": {
+      "url": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQGZ724bFsgGmMrFbBHQQDkM4FvOYN1qGMrLgfFjco5dR1K1GEfTfXzYK2H&s=10",
+      "caption": "Campus ki purani yaadein",
+      "year": "College",
+      "mid": "admin",
+      "name": "Admin",
+      "ts": 1796574080977
+    }
+  }
+}
