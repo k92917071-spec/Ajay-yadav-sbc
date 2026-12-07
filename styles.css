@@ -74,7 +74,7 @@ svg.i.sm{width:16px;height:16px}
 .btn.block{width:100%}
 .btn:active{transform:scale(.97)}
 .btn[disabled]{opacity:.5}
-.inp,.sel,.ta{width:100%;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--soft);outline:0;font-size:14px}
+.inp,.sel,.ta{color:var(--ink);width:100%;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--soft);outline:0;font-size:14px}
 .inp:focus,.sel:focus,.ta:focus{border-color:var(--navy2);background:var(--card)}
 .ta{resize:vertical;min-height:80px}
 label.l{display:block;font-size:12px;font-weight:600;margin:10px 0 4px;color:var(--mut)}
