@@ -146,12 +146,16 @@ async function dbSet(path, val, quiet) {
     if (!r.ok) throw new Error(r.status);
   } catch { toast('Sync nahi hua — internet check karein'); }
 }
+const ACT_TTL = 30 * 60 * 1000;
 function log(text) {
-  const a = actor();
-  const id = uid();
-  dbSet('activity/' + id, { ts: Date.now(), mid: a ? a.id : 'guest', name: a ? a.name : 'Guest', text }, true);
-  const ks = Object.keys(S.activity);
-  if (ks.length > 60) ks.sort((x, y) => S.activity[x].ts - S.activity[y].ts).slice(0, ks.length - 50).forEach(k => dbSet('activity/' + k, null, true));
+  const a = actor(), mid = a ? a.id : 'guest';
+  entries(S.activity).forEach(([k, v]) => { if (v && v.mid === mid) dbSet('activity/' + k, null, true); });
+  dbSet('activity/' + uid(), { ts: Date.now(), mid, name: a ? a.name : 'Guest', text }, true);
+  softRender();
+}
+function cleanActivity() {
+  const lim = Date.now() - ACT_TTL;
+  entries(S.activity).forEach(([k, v]) => { if (!v || num(v.ts) < lim) dbSet('activity/' + k, null, true); });
 }
 
 /* ================= SESSION ================= */
@@ -194,7 +198,7 @@ async function pull() {
     const d = await r.json();
     if (d === null) { const seed = await loadSeed(); S = Object.assign(emptyState(), seed); await fetch(dbUrl(''), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(seed) }); }
     else S = Object.assign(emptyState(), d);
-    resolveSession(); softRender();
+    resolveSession(); cleanActivity(); softRender();
   } catch { }
 }
 const schedulePull = () => { clearTimeout(pullTimer); pullTimer = setTimeout(pull, 350); };
@@ -218,7 +222,9 @@ async function boot() {
     toast(r === 'member' ? `Swagat hai, ${me.name}! 🎉` : r === 'admin' ? 'Admin login ho gaya' : 'Link ka code galat hai');
   }
   render();
+  cleanActivity();
   setInterval(tickCountdown, 1000);
+  setInterval(() => { cleanActivity(); if (tab === 'home') softRender(); }, 60000);
 }
 
 /* ================= VIEW ================= */
@@ -283,10 +289,11 @@ function vHome() {
       <span>${ic('pin', 'sm')}${esc(ev.venue)}</span>
     </div>
     ${st ? `<div class="cd"><div><b id="cdD">--</b><small>Din</small></div><div><b id="cdH">--</b><small>Ghante</small></div><div><b id="cdM">--</b><small>Min</small></div><div><b id="cdS">--</b><small>Sec</small></div></div>`
-      : `<div class="soon"><span class="pulse">⏳ Date abhi fix nahi hui</span><b>Poll me vote karke apni pasand batayein</b></div>`}
-    <div class="row" style="margin-top:14px;gap:8px">
+      : `<div class="soon"><span class="pulse">⏳ Date abhi fix nahi hui</span><b>Poll me vote karke apni pasand batayein</b>${isAdmin ? dateForm() : ''}</div>`}
+    <div class="row" style="margin-top:14px;gap:8px;flex-wrap:wrap">
       <button class="btn gold grow" data-a="share">${ic('share', 'sm')} WhatsApp par share</button>
       ${st ? `<button class="btn ghost" style="background:rgba(255,255,255,.16);color:#fff;border:0" data-a="ics">${ic('cal', 'sm')} Calendar</button>` : ''}
+      ${isAdmin && st ? `<button class="btn ghost" style="background:rgba(255,255,255,.16);color:#fff;border:0" data-a="editEvent">${ic('pencil', 'sm')} Date badlein</button>` : ''}
     </div>
   </div></section>
 
@@ -308,6 +315,12 @@ function vHome() {
   ${starsCard(mems)}
   ${feedCard()}
   <div class="foot">${esc(CONFIG.COLLEGE)} • Batch 2018–2021<br>Designed & Developed by <b>${esc(CONFIG.CREATOR)}</b></div>`;
+}
+function dateForm() {
+  const e = S.event || {}, today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  return `<form data-f="quickDate" style="margin-top:12px;text-align:left"><div class="tiny" style="opacity:.9;margin-bottom:6px">🛡️ Admin: date tay hote hi yahin select karein</div>
+    <div class="grid2"><input class="inp" type="date" name="date" required min="${today}"><input class="inp" type="time" name="time" value="${esc(e.time || '11:00')}"></div>
+    <button class="btn gold block" style="margin-top:8px">📅 Date fix karein aur countdown shuru karein</button></form>`;
 }
 function rsvpCard(yes) {
   const m = me ? S.members[me.id] : null;
@@ -370,9 +383,11 @@ function starsCard(mems) {
   return `<div class="card"><h2>🌟 Batch Stars <small>sabse active</small></h2>${sc.map((x, i) => `<div class="star"><span class="medal">${['🥇', '🥈', '🥉'][i]}</span>${avatar(x.m, 34)}<div class="grow"><b>${esc(x.m.name)}</b><div class="tiny mut">${x.p} points</div></div></div>`).join('')}</div>`;
 }
 function feedCard() {
-  const items = arr(S.activity).sort((a, b) => b.ts - a.ts).slice(0, 8);
+  const lim = Date.now() - ACT_TTL, last = {};
+  arr(S.activity).forEach(a => { if (num(a.ts) >= lim && (!last[a.mid] || a.ts > last[a.mid].ts)) last[a.mid] = a; });
+  const items = Object.values(last).sort((a, b) => b.ts - a.ts).slice(0, 8);
   if (!items.length) return '';
-  return `<div class="card"><h2>⚡ Batch Activity <small>kisne kya kiya</small></h2>${items.map(a => `<div class="feed">${avatar(M(a.mid), 28)}<div class="grow"><b>${esc(a.name)}</b> ${esc(a.text)}</div><span class="tiny mut">${ago(a.ts)}</span></div>`).join('')}</div>`;
+  return `<div class="card"><h2>⚡ Batch Activity <small>har member ka aakhri kaam • 30 min me hat jata hai</small></h2>${items.map(a => `<div class="feed">${avatar(M(a.mid), 28)}<div class="grow"><b>${esc(a.name)}</b> ${esc(a.text)}</div><span class="tiny mut">${ago(a.ts)}</span></div>`).join('')}</div>`;
 }
 
 /* ---- GALLERY ---- */
@@ -428,18 +443,17 @@ function vMembers() {
 }
 function openMember(id) {
   const m = S.members[id]; if (!m) return;
+  pendingImg = null;
   const self = me && me.id === id, s = userStats(id);
   openModal(`<div class="mh"><h3>Profile</h3><button class="xbtn" data-a="close">${ic('x')}</button></div>
   <div class="row" style="gap:14px">${avatar(m, 76)}<div><div class="bold" style="font-size:17px">${esc(m.name)}</div><div class="mut">${esc(m.stream)} • ${esc(m.city || '')}</div><div class="mut tiny">${esc(m.role || '')}</div></div></div>
   ${m.bio ? `<p style="margin:12px 0 0">${esc(m.bio)}</p>` : ''}
   <div class="badges">${badgesFor(id, m).map(b => `<span class="bd">${b}</span>`).join('')}</div>
   <div class="stats" style="margin:14px 0 0"><div class="stat"><b>${s.photos}</b><span>Photos</span></div><div class="stat"><b>${s.chats}</b><span>Messages</span></div><div class="stat"><b>${s.votes + s.cms}</b><span>Vote/Comment</span></div></div>
-  ${self ? `<form data-f="profile" style="margin-top:14px;border-top:1px solid var(--line);padding-top:6px"><div class="bold" style="margin-top:8px">✏️ Meri profile edit</div>
-    <label class="l">Profile photo</label><div class="row">${avatar(m, 44)}<input type="file" accept="image/*" data-c="avatar" class="grow"></div>
-    <label class="l">City</label><input class="inp" name="city" value="${esc(m.city)}" maxlength="40">
-    <label class="l">Kya karte hain (work/study)</label><input class="inp" name="role" value="${esc(m.role)}" maxlength="50">
-    <label class="l">Apne baare me</label><textarea class="ta" name="bio" maxlength="200">${esc(m.bio)}</textarea>
-    <button class="btn block" style="margin-top:12px">Save karein</button></form>` : ''}
+  ${self ? `<form data-f="profile" style="margin-top:14px;border-top:1px solid var(--line);padding-top:6px"><div class="bold" style="margin-top:8px">📷 Meri photo badlein</div>
+    <p class="tiny mut" style="margin:4px 0 0">Naam, city aur baaki jaankari sirf Admin badal sakta hai.</p>
+    <label class="l">Nayi photo chunein</label><input type="file" accept="image/*" data-c="avatar"><div id="avPrev" style="margin-top:8px"></div>
+    <div class="row" style="gap:8px;margin-top:12px"><button class="btn grow" id="avBtn" disabled>Photo save karein</button>${m.photo ? `<button type="button" class="btn bad" data-a="rmPhoto">Hatayein</button>` : ''}</div></form>` : ''}
   ${isAdmin ? adminMemberForm(id, m) : ''}`);
 }
 function adminMemberForm(id, m) {
@@ -469,7 +483,7 @@ function vFunds() {
 }
 
 /* ================= MODALS ================= */
-function openModal(html) { $('#modalRoot').innerHTML = `<div class="mb" data-a="bk"><div class="mx" onclick="event.stopPropagation()">${html}</div></div>`; }
+function openModal(html) { $('#modalRoot').innerHTML = `<div class="mb" data-a="bk"><div class="mx">${html}</div></div>`; }
 function closeModal() { $('#modalRoot').innerHTML = ''; pendingImg = null; }
 function openLogin() {
   openModal(`<div class="mh"><h3>🔐 Apni pehchaan se judiye</h3><button class="xbtn" data-a="close">${ic('x')}</button></div>
@@ -481,7 +495,7 @@ function openLogin() {
 function openMenu() {
   openModal(`<div class="mh"><h3>Mera Account</h3><button class="xbtn" data-a="close">${ic('x')}</button></div>
   ${me ? `<div class="row" style="gap:12px">${avatar(me, 56)}<div><b>${esc(me.name)}</b><div class="mut tiny">${esc(me.stream)} • ${esc(me.city || '')}</div></div></div><div class="badges">${badgesFor(me.id, S.members[me.id]).map(b => `<span class="bd">${b}</span>`).join('')}</div>` : '<p>Sirf Admin login hai. Member identity ke liye apna personal code bhi daalein.</p>'}
-  <div class="admgrid" style="margin-top:14px">${me ? `<button class="btn ghost" data-a="member" data-id="${me.id}">${ic('pencil', 'sm')} Profile edit</button>` : `<button class="btn ghost" data-a="login">${ic('key', 'sm')} Member code</button>`}<button class="btn bad" data-a="logout">Logout</button></div>`);
+  <div class="admgrid" style="margin-top:14px">${me ? `<button class="btn ghost" data-a="member" data-id="${me.id}">${ic('camera', 'sm')} Meri photo</button>` : `<button class="btn ghost" data-a="login">${ic('key', 'sm')} Member code</button>`}<button class="btn bad" data-a="logout">Logout</button></div>`);
 }
 function openAdmin() {
   if (!isAdmin) return;
@@ -546,15 +560,17 @@ const A = {
   },
   togglePoll(d) { dbSet(`polls/${d.id}/closed`, !S.polls[d.id].closed); },
   like(d, el) {
-    const a = me ? me.id : null; if (!a) return needLogin();
+    const ac = actor(); if (!ac) return needLogin(); const a = ac.id;
     const cur = !!(d.p.split('/').reduce((o, k) => o && o[k], S) || {})[a];
     dbSet(`${d.p}/${a}`, cur ? null : true);
     if (d.reopen) openLightbox(d.reopen);
   },
   del(d) {
     if (!confirm(`Pakka ${d.t} delete karna hai?`)) return;
-    dbSet(d.p, null); if (d.t === 'member') closeModal();
-    if (d.t === 'photo') closeModal(); toast('Delete ho gaya');
+    dbSet(d.p, null);
+    if (d.t === 'member' || d.t === 'photo') closeModal();
+    if (d.t === 'comment' && d.p.startsWith('gallery/')) openLightbox(d.p.split('/')[1]);
+    toast('Delete ho gaya');
   },
   galf(d) { galFilter = d.k; render(); }, memf(d) { memFilter = d.k; render(); },
   member(d) { openMember(d.id); }, lightbox(d) { openLightbox(d.id); },
@@ -575,6 +591,7 @@ const A = {
   newMember() { if (!isAdmin) return; openModal(`<div class="mh"><h3>Naya Member</h3><button class="xbtn" data-a="close">${ic('x')}</button></div><form data-f="newMember">${field('Poora naam', 'name', '', 'text', 'required')}<div class="grid2"><div><label class="l">Stream</label><select class="sel" name="stream"><option>Math</option><option>Bio</option></select></div><div>${field('City', 'city', '', 'text', 'required')}</div></div><div class="grid2"><div>${field('Fee (₹)', 'req', 1500, 'number')}</div><div>${field('Paid (₹)', 'paid', 0, 'number')}</div></div><button class="btn gold block" style="margin-top:12px">Add + Code banayein</button></form>`); },
   async resetCode(d) { if (!isAdmin) return; if (!confirm('Naya code banega aur purana turant band ho jayega. Theek hai?')) return; await issueCode(d.id); },
   editEvent: formEditEvent,
+  rmPhoto() { if (!me) return; dbSet(`members/${me.id}/photo`, ''); resolveSession(); closeModal(); render(); toast('Photo hata di'); },
   fundSettings() { const f = S.fund || {}; openModal(`<div class="mh"><h3>Fund settings</h3><button class="xbtn" data-a="close">${ic('x')}</button></div><form data-f="fund">${field('Target (₹)', 'target', f.target, 'number', 'required')}${field('UPI ID', 'upi', f.upiId, 'text', 'required')}${field('Payee naam', 'payee', f.payee || 'Reunion Fund')}<label class="l">Yogdaan list</label><select class="sel" name="pub"><option value="1" ${f.publicList !== false ? 'selected' : ''}>Sabko dikhe</option><option value="0" ${f.publicList === false ? 'selected' : ''}>Sirf Admin ko</option></select><button class="btn block" style="margin-top:12px">Save</button></form>`); },
   codesSheet() {
     const c = jget(LS.codes, {}), rows = entries(c).filter(([id]) => S.members[id]);
@@ -639,11 +656,11 @@ const F = {
     await dbSet(`gallery/${d.id}`, { ...g, caption: f.elements.caption.value.trim(), url: pendingImg || g.url }, true);
     closeModal(); render(); toast('Save ho gaya');
   },
-  async profile(f) {
+  async profile() {
     if (!me) return;
-    const upd = { ...S.members[me.id], city: f.elements.city.value.trim(), role: f.elements.role.value.trim(), bio: f.elements.bio.value.trim() };
-    if (pendingImg) upd.photo = pendingImg;
-    await dbSet(`members/${me.id}`, upd, true); resolveSession(); closeModal(); render(); toast('Profile update ho gayi ✔');
+    if (!pendingImg) return toast('Pehle photo chunein');
+    await dbSet(`members/${me.id}/photo`, pendingImg, true);
+    resolveSession(); closeModal(); render(); toast('Photo badal gayi ✔'); log('ne apni photo badli 📷');
   },
   async adminMember(f, d) {
     if (!isAdmin) return;
@@ -662,6 +679,12 @@ const F = {
     dbSet('event', { ...S.event, title: f.elements.title.value.trim(), tagline: f.elements.tagline.value.trim(), date: f.elements.date.value, time: f.elements.time.value || '11:00', venue: f.elements.venue.value.trim(), status: f.elements.status.value });
     closeModal(); toast(f.elements.date.value ? 'Date sabko dikhne lagi ✔' : 'Event save ho gaya');
     if (f.elements.date.value) log('Admin ne reunion ki date announce ki: ' + fmtDate(f.elements.date.value));
+  },
+  quickDate(f) {
+    if (!isAdmin) return;
+    const date = f.elements.date.value; if (!date) return toast('Pehle date chunein');
+    dbSet('event', { ...S.event, date, time: f.elements.time.value || '11:00', status: 'Confirmed' });
+    confetti(); toast('Date fix ho gayi! Countdown shuru 🎉'); log('Admin ne reunion ki date fix ki: ' + fmtDate(date));
   },
   poll(f) {
     if (!isAdmin) return;
@@ -695,6 +718,7 @@ document.addEventListener('change', async e => {
   try {
     pendingImg = await compress(el.files[0], el.dataset.c === 'avatar' ? 260 : 960, el.dataset.c === 'avatar' ? .8 : .72);
     if (pendingImg.length > 700000) { pendingImg = null; return toast('Photo bahut badi hai, chhoti chunein'); }
+    if (el.dataset.c === 'avatar') { const p = $('#avPrev'); if (p) p.innerHTML = `<img src="${pendingImg}" style="width:96px;height:96px;object-fit:cover;border-radius:50%">`; const b = $('#avBtn'); if (b) b.disabled = false; }
     if (el.dataset.c === 'gallery') { const p = $('#prevBox'); if (p) p.innerHTML = `<img src="${pendingImg}" style="width:100%;max-height:220px;object-fit:cover;border-radius:12px">`; const b = $('#upBtn'); if (b) b.disabled = false; }
   } catch { toast('Ye photo open nahi ho saki'); }
 });
